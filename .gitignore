@@ -1,0 +1,6 @@
+node_modules/
+dist/
+target/
+*.db*
+test-results/
+playwright-report/
