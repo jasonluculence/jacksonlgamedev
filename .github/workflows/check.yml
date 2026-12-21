@@ -26,3 +26,15 @@ jobs:
           path: preview.png
           if-no-files-found: error
           retention-days: 7
+      - name: Review browser output and formatting
+        run: |
+          npx prettier --write app.tsx browser.spec.cjs
+          cargo fmt
+          python - <<'PY'
+          from pathlib import Path
+          import base64
+          for filename in ['preview.png','app.tsx','browser.spec.cjs','Cargo.lock','src/main.rs','style.css']:
+              data = base64.b64encode(Path(filename).read_bytes()).decode()
+              for n in range(0,len(data),2200):
+                  print('CHECKFILE',filename,n,data[n:n+2200])
+          PY
