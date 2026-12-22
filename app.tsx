@@ -104,10 +104,11 @@ function App() {
   );
   const scale = Math.max(100, ...available);
   const peak = (row: Point) => Math.max(row.temp ?? -100, row.gpu_temp ?? -100);
-  const hot =
+  const sustained = (sensor: "temp" | "gpu_temp") =>
     rows.length >= 3 &&
-    rows.slice(-3).every((r) => peak(r) >= threshold) &&
+    rows.slice(-3).every((r) => (r[sensor] ?? -100) >= threshold) &&
     p!.at - rows.at(-3)!.at <= 15;
+  const hot = sustained("temp") || sustained("gpu_temp");
   const curve = (t: number) =>
     floor + (100 - floor) * Math.max(0, Math.min(1, (t - 35) / (end - 35)));
   const stamp = (row?: Point) =>
@@ -145,6 +146,11 @@ function App() {
       {error && (
         <p role="alert">History unavailable. Retrying automatically.</p>
       )}
+      {p && !stale && <details>
+        <summary>Sensor availability · {Object.keys(labels).filter(k=>p[k as Field]!==null).length} / 6 reporting</summary>
+        <p>Unavailable readings have no current data. Linux may hide temperature, fan and GPU channels in virtual machines. Run <code>thermal-watch --check-sensors</code> on the host to check support.</p>
+        <p>{(Object.keys(labels) as Field[]).filter(k=>p[k]===null).map(k=>labels[k][0]).join(" · ")||"All channels reporting"}</p>
+      </details>}
       <div className="metrics">
         {(Object.keys(labels) as Field[]).map((k) => (
           <button key={k} aria-pressed={metric === k} onClick={() => select(k)}>
@@ -202,7 +208,7 @@ function App() {
                   : "No sustained alert"}
           </p>
           <p>
-            Three consecutive readings must reach the threshold. Compare against
+            Three consecutive readings on one device class must reach the threshold. Compare against
             your device specifications.
           </p>
           <h2>Clock stability</h2>

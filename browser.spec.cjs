@@ -42,3 +42,12 @@ test("hot readings trigger a warning and changing the threshold clears it", asyn
   await page.getByLabel("Alert threshold").fill("95");
   await expect(page.getByRole("status")).toHaveText("No sustained alert");
 });
+
+test("alternating hot devices do not imply sustained heat on either one",async({page})=>{
+  await page.route("**/api/history**",route=>route.fulfill({json:[0,1,2].map(i=>({
+    at:Date.now()/1000-6+3*i,cpu:40,temp:i===1?40:95,gpu:null,gpu_temp:i===1?98:60,rpm:null,mhz:2600
+  }))}));
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("No sustained alert");
+  await expect(page.getByText(/Sensor availability · 4/)).toBeVisible();
+});
