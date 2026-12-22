@@ -93,12 +93,18 @@ fn thermal_fallback(root: &Path, point: &mut Point) {
     let mut cpu: Option<f64> = None;
     let mut gpu: Option<f64> = None;
     for zone in fs::read_dir(root).into_iter().flatten().flatten() {
-        if !zone.file_name().to_string_lossy().starts_with("thermal_zone") {
+        if !zone
+            .file_name()
+            .to_string_lossy()
+            .starts_with("thermal_zone")
+        {
             continue;
         }
         let name = fs::read_to_string(zone.path().join("type")).unwrap_or_default();
         let slot = match name.trim().to_lowercase().as_str() {
-            "x86_pkg_temp" | "cpu-thermal" | "cpu_thermal" | "cpu-therm" | "cpu0-thermal" => &mut cpu,
+            "x86_pkg_temp" | "cpu-thermal" | "cpu_thermal" | "cpu-therm" | "cpu0-thermal" => {
+                &mut cpu
+            }
             "gpu-thermal" | "gpu_thermal" | "gpu-therm" => &mut gpu,
             _ => continue,
         };
@@ -224,9 +230,20 @@ async fn main() {
         let _ = sample(&mut previous);
         std::thread::sleep(Duration::from_secs(1));
         let p = sample(&mut previous);
-        for (sensor, value) in [("CPU load %",p.cpu), ("CPU MHz",p.mhz), ("CPU °C",p.temp),
-                                ("GPU load %",p.gpu), ("GPU °C",p.gpu_temp), ("fan RPM",p.rpm.map(|n|n as f64))] {
-            println!("{sensor}   {}", value.map(|x|format!("{x:.2}")).unwrap_or_else(||"unavailable".into()));
+        for (sensor, value) in [
+            ("CPU load %", p.cpu),
+            ("CPU MHz", p.mhz),
+            ("CPU °C", p.temp),
+            ("GPU load %", p.gpu),
+            ("GPU °C", p.gpu_temp),
+            ("fan RPM", p.rpm.map(|n| n as f64)),
+        ] {
+            println!(
+                "{sensor}   {}",
+                value
+                    .map(|x| format!("{x:.2}"))
+                    .unwrap_or_else(|| "unavailable".into())
+            );
         }
         return;
     }
@@ -306,31 +323,47 @@ mod tests {
     }
     #[test]
     fn thermal_zones_are_typed_and_never_replace_hwmon() {
-        let root=env::temp_dir().join(format!("zone-tests-{}",std::process::id()));
-        let mut point=Point{at:0,cpu:None,temp:None,gpu:None,gpu_temp:None,rpm:None,mhz:None};
-        for (i,(kind,reading)) in [("acpitz","89000"),("cpu-thermal","51000"),("gpu-thermal","67000"),
-            ("gpu-thermal","invalid"),("gpu-thermal","900000")].iter().enumerate(){
-            let zone=root.join(format!("thermal_zone{i}"));
+        let root = env::temp_dir().join(format!("zone-tests-{}", std::process::id()));
+        let mut point = Point {
+            at: 0,
+            cpu: None,
+            temp: None,
+            gpu: None,
+            gpu_temp: None,
+            rpm: None,
+            mhz: None,
+        };
+        for (i, (kind, reading)) in [
+            ("acpitz", "89000"),
+            ("cpu-thermal", "51000"),
+            ("gpu-thermal", "67000"),
+            ("gpu-thermal", "invalid"),
+            ("gpu-thermal", "900000"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let zone = root.join(format!("thermal_zone{i}"));
             fs::create_dir_all(&zone).unwrap();
-            fs::write(zone.join("type"),kind).unwrap();
-            fs::write(zone.join("temp"),reading).unwrap();
+            fs::write(zone.join("type"), kind).unwrap();
+            fs::write(zone.join("temp"), reading).unwrap();
         }
-        thermal_fallback(&root,&mut point);
+        thermal_fallback(&root, &mut point);
         assert_eq!(point.temp, Some(51.0));
         assert_eq!(point.gpu_temp, Some(67.0));
-        point.temp=Some(47.0);
-        thermal_fallback(&root,&mut point);
-        assert_eq!(point.temp,Some(47.0));
-        let device=root.join("hwmon0");
+        point.temp = Some(47.0);
+        thermal_fallback(&root, &mut point);
+        assert_eq!(point.temp, Some(47.0));
+        let device = root.join("hwmon0");
         fs::create_dir_all(device.join("device")).unwrap();
-        fs::write(device.join("name"),"amdgpu").unwrap();
-        fs::write(device.join("device/gpu_busy_percent"),"75").unwrap();
-        fs::write(device.join("fan1_input"),"0").unwrap();
-        fs::write(device.join("temp1_input"),"68300").unwrap();
-        scan(&root,&mut point);
-        assert_eq!(point.gpu,Some(75.));
-        assert_eq!(point.rpm,Some(0));
-        assert_eq!(point.gpu_temp,Some(68.3));
+        fs::write(device.join("name"), "amdgpu").unwrap();
+        fs::write(device.join("device/gpu_busy_percent"), "75").unwrap();
+        fs::write(device.join("fan1_input"), "0").unwrap();
+        fs::write(device.join("temp1_input"), "68300").unwrap();
+        scan(&root, &mut point);
+        assert_eq!(point.gpu, Some(75.));
+        assert_eq!(point.rpm, Some(0));
+        assert_eq!(point.gpu_temp, Some(68.3));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

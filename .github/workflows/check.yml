@@ -13,15 +13,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - run: python3 -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('results/reliability.json').read_bytes()).hexdigest()=='bb2a89e43819974205d5b711aea18e25d5629bef177dfafe1ab24188bf209d1c'"
       - run: npm ci
       - run: npm run build
-      - run: cargo fmt && cargo test --locked && cargo build --locked
-      - run: |
-          python3 - <<'PY'
-          import base64
-          v=base64.b64encode(open('src/main.rs','rb').read()).decode()
-          for n in range(0,len(v),2000):print("RUST",n,v[n:n+2000])
-          PY
+      - run: cargo fmt --check && cargo test --locked && cargo build --locked
       - run: npx playwright install chromium
       - run: npm test
         env:
@@ -33,7 +28,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   measure:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/reliability-after-study'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -51,18 +46,6 @@ jobs:
         env:
           MKL_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
-      - name: Capture measurement
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import base64, hashlib
-          p=Path('measurement.json')
-          b=p.read_bytes()
-          print("DIGEST",hashlib.sha256(b).hexdigest())
-          v=base64.b64encode(b).decode()
-          for n in range(0,len(v),2400):
-              print("RAW",n,v[n:n+2400])
-          PY
       - uses: actions/upload-artifact@v4
         with:
           name: results
